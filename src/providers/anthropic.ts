@@ -25,6 +25,15 @@ export function createAnthropic(): Provider {
       }
       const final= await stream.finalMessage();
       const stopReason:StopReason = final.stop_reason ==="max_tokens"?"length":"stop";
+      yield {
+        type:"done",
+        message:{
+          role:"assistant",
+          content: text,
+          usage: {input:final.usage.input_tokens, output:final.usage.output_tokens},
+          stopReason: stopReason,
+        }
+      }
     },
   };
 }
