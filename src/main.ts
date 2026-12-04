@@ -1,48 +1,34 @@
 import { config } from "dotenv";
 import { fileURLToPath } from "node:url";
-import { GoogleGenAI } from "@google/genai";
+import type { Message } from "./types.ts";
 import { parseArgs } from "node:util";
+import { getProvider } from "./providers/index.ts";
 
+// load the .env next to the code, so mypi works from any folder
 config({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 const { values } = parseArgs({
     options: {
         prompt: { type: "string", short: "p" },
-        mode: { type: "string", short: "m", default: "gemini-3.8-flash" },
+        provider: { type: "string", default: "groq" },
+        model: { type: "string" }
     }
-});
+})
 
 if (!values.prompt) {
-    console.error(`No Prompt Entered`);
+    console.error(`no prompt input, mypi -p "prompt" --provider anthropic OR groq `);
     process.exit(1);
 }
 
-const stream = await ai.models.generateContentStream({
-    model: values.mode,
-    contents: values.prompt,
-});
+const provider = getProvider(values.provider);
+const model = values.model ?? provider.defaultModel;
+const messages: Message[] = [{ role: "user", content: values.prompt }]
 
-let finalChunk;
-for await (const chunk of stream) {
-    if (chunk.text) {
-        process.stdout.write(chunk.text);
+
+for await (const event of provider.stream({ messages, model })) {
+    if (event.type === "text_delta") process.stdout.write(event.delta);
+    else {
+        const { usage, stopReason } = event.message;
+        console.log(`\n\n ${provider.name} ... ${model} ... ${usage.input} ... ${usage.output} ... ${stopReason}`)
     }
-    finalChunk = chunk;
 }
-
-process.stdout.write("\n");
-
-const final = Object.assign(finalChunk ?? {}, {
-    usage: {
-        input_tokens: finalChunk?.usageMetadata?.promptTokenCount,
-        output_tokens: finalChunk?.usageMetadata?.candidatesTokenCount,
-    },
-    stop_reason: finalChunk?.candidates?.[0]?.finishReason,
-});
-
-console.log(final);
-console.log(final.usage.input_tokens);
-console.log(final.usage.output_tokens);
-console.log(final.stop_reason);
