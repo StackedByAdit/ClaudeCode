@@ -3,6 +3,32 @@ import { join, relative, sep } from "node:path";
 
 export const DEFAULT_IGNORES = [".git", "node_modules", "dist", "build", ".next", "coverage"];
 
+/** Convert a glob pattern (`*`, `?`, `**`) into a RegExp matching forward-slash relative paths. */
+export function globToRegExp(pattern: string): RegExp {
+  const normalized = pattern.split(sep).join("/");
+  let out = "";
+  for (let i = 0; i < normalized.length; i++) {
+    const c = normalized[i];
+    if (c === "*") {
+      if (normalized[i + 1] === "*") {
+        // "**" matches across path segments (including zero directories when followed by "/")
+        i++;
+        if (normalized[i + 1] === "/") i++;
+        out += "(?:.*/)?";
+      } else {
+        out += "[^/]*";
+      }
+    } else if (c === "?") {
+      out += "[^/]";
+    } else if (".+^${}()|[]\\".includes(c)) {
+      out += "\\" + c;
+    } else {
+      out += c;
+    }
+  }
+  return new RegExp(`^${out}$`);
+}
+
 export type WalkEntry = {
   absPath: string;
   relPath: string;
