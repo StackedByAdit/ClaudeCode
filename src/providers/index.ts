@@ -30,7 +30,9 @@ const providers: Record<string, () => Provider> = {
 export function getProvider(name: string): Provider {
   const create = providers[name];
   if (!create) {
-    throw new Error("No such Provider exists");
+    throw new Error(
+      `No such Provider exists: "${name}" (available: ${Object.keys(providers).join(", ")})`,
+    );
   }
   return create();
 }
