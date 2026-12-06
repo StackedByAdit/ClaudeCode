@@ -18,7 +18,7 @@ const { values } = parseArgs({
 });
 
 if (!values.prompt) {
-    console.error(`no prompt input, mypi -p "prompt" --provider anthropic OR groq `);
+    console.error(`no prompt input, mypi -p "prompt" --provider openai | groq | anthropic`);
     process.exit(1);
 }
 
