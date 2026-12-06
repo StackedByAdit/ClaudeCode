@@ -35,6 +35,9 @@ function toOpenAI(messages: Message[]): OpenAI.ChatCompletionMessageParam[] {
 }
 
 export function createOpenAICompat(name:string, baseURL: string, apiKey:string, defaultModel:string):Provider {
+    if (!apiKey) {
+        throw new Error(`Missing API key for provider "${name}"`);
+    }
     const client = new OpenAI({baseURL, apiKey});
     return {
         name,
