@@ -18,12 +18,21 @@ const providers: Record<string, () => Provider> = {
       process.env.GROQ_API_KEY!,
       "qwen/qwen3.8-27b",
     ),
+  openai: () =>
+    createOpenAICompat(
+      "openai",
+      "https://api.openai.com/v1",
+      process.env.OPENAI_API_KEY!,
+      "gpt-4o-mini",
+    ),
 };
 
 export function getProvider(name: string): Provider {
   const create = providers[name];
   if (!create) {
-    throw new Error("No such Provider exists");
+    throw new Error(
+      `No such Provider exists: "${name}" (available: ${Object.keys(providers).join(", ")})`,
+    );
   }
   return create();
 }

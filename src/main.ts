@@ -18,7 +18,7 @@ const { values } = parseArgs({
 });
 
 if (!values.prompt) {
-    console.error(`no prompt input, mypi -p "prompt" --provider anthropic OR groq `);
+    console.error(`no prompt input, mypi -p "prompt" --provider openai | groq | anthropic`);
     process.exit(1);
 }
 
@@ -41,7 +41,7 @@ await runAgent({
             console.log(event.isError ? event.result : `(${lines} lines)`);
         } else if (event.type === "turn_end") {
             const { usage, stopReason } = event.message;
-            console.log(`\n\n ${provider.name} ... ${model} ... ${usage.input} ... ${usage.output} ... ${stopReason}`);
+            console.log(`\n\n ProviderName: ${provider.name} \n Model: ${model} \n Input Usage Tokens: ${usage.input} \n Output Usage Tokens: ${usage.output} \n StopReason: ${stopReason}`);
         }
     },
 });
