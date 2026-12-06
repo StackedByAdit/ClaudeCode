@@ -4,10 +4,11 @@ import { parseArgs } from "node:util";
 import { getProvider } from "./providers/index.ts";
 import type { AssistantMessage, Message } from "./types.ts";
 import { readTool } from "./tools/read.ts";
+import { tools } from "./tools/index.ts";
 
 // load the .env next to the code, so mypi works from any folder
 config({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
-const tools = [readTool];
+
 
 const { values } = parseArgs({
     options: {
