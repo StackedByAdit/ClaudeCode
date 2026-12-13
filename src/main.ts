@@ -1,7 +1,6 @@
-import { config } from "dotenv";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
-import { parseArgs } from "node:util";
+import { parseArgs, parseEnv } from "node:util";
 import { runAgent } from "./agent/loop.ts";
 import { getProvider, providerNames } from "./providers/index.ts";
 import { bashTool } from "./tools/bash.ts";
@@ -74,10 +73,9 @@ async function main() {
   }
 
   if (values["env-file"] !== undefined) {
-    const result = config({ path: values["env-file"], quiet: true, processEnv: {} });
-    if (result.error) throw new Error(`Could not load env file: ${result.error.message}`);
+    const credentials = parseEnv(readFileSync(values["env-file"], "utf8"));
     for (const key of ["GROQ_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"]) {
-      if (result.parsed?.[key] !== undefined) process.env[key] ??= result.parsed[key];
+      if (Object.hasOwn(credentials, key)) process.env[key] ??= credentials[key];
     }
   }
 
