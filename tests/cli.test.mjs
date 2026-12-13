@@ -36,7 +36,7 @@ function createProject(t) {
 test("help and version run without credentials", () => {
   const help = run(["--help"]);
   assert.equal(help.status, 0, help.stderr);
-  assert.match(help.stdout, /--allow-shell/);
+  assert.match(help.stdout, /--no-shell/);
   const version = run(["--version"]);
   assert.equal(version.status, 0, version.stderr);
   assert.match(version.stdout, /^\d+\.\d+\.\d+\s*$/);
@@ -105,13 +105,16 @@ test("the file tools reject secrets and paths outside the current project", (t) 
   }
 });
 
-test("Bash stays disabled unless opted in, and declining leaves the project untouched", (t) => {
+test("Bash stays disabled for noninteractive and read-only runs, and declining leaves the project untouched", (t) => {
   const cwd = createProject(t);
   const args = ["--provider", "openai", "-p", "Run a test command"];
   const disabled = run(args, { cwd, mode: "disabled" });
   assert.equal(disabled.status, 0, disabled.stderr);
   assert.match(disabled.stderr, /unknown tool name bash/);
-  const declined = run([...args, "--allow-shell"], { cwd, mode: "decline", input: "no\n" });
+  const readOnly = run([...args, "--no-shell"], { cwd, mode: "read-only" });
+  assert.equal(readOnly.status, 0, readOnly.stderr);
+  assert.match(readOnly.stderr, /unknown tool name bash/);
+  const declined = run(args, { cwd, mode: "decline", input: "no\n" });
   assert.equal(declined.status, 0, declined.stderr);
   assert.match(declined.stderr, /Shell command declined/);
   assert.equal(existsSync(join(cwd, "command-ran.txt")), false);
@@ -119,7 +122,7 @@ test("Bash stays disabled unless opted in, and declining leaves the project unto
 
 test("an approved command runs without inheriting provider secrets", (t) => {
   const cwd = createProject(t);
-  const args = ["--allow-shell", "--provider", "openai", "-p", "Run a test command"];
+  const args = ["--provider", "openai", "-p", "Run a test command"];
   const approved = run(args, { cwd, mode: "approve", input: "yes\n" });
   assert.equal(approved.status, 0, approved.stderr);
   assert.match(approved.stdout, /Tool request completed/);

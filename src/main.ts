@@ -17,7 +17,7 @@ Usage: mypi -p <prompt> [options]
       --key-file <path>  Load API keys for this run
       --remember-key-file <path>  Use this key file for future runs
       --forget-key-file  Stop using the remembered key file
-      --allow-shell      Offer Bash commands for approval in an interactive terminal
+      --no-shell         Use read-only tools even in an interactive terminal
   -h, --help             Show this help
   -v, --version          Show the installed version`;
 
@@ -58,6 +58,7 @@ async function main() {
       "remember-key-file": { type: "string" },
       "forget-key-file": { type: "boolean" },
       "allow-shell": { type: "boolean" },
+      "no-shell": { type: "boolean" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
     },
@@ -88,10 +89,11 @@ async function main() {
     return;
   }
   if (!values.prompt?.trim()) throw new Error("Pass a prompt with -p. See mypi --help for examples and options.");
-  const shellEnabled = values["allow-shell"] === true;
-  if (shellEnabled && (!process.stdin.isTTY || !process.stderr.isTTY)) {
+  const interactive = process.stdin.isTTY && process.stderr.isTTY;
+  if (values["allow-shell"] && !interactive) {
     throw new Error("--allow-shell requires an interactive terminal for command approval.");
   }
+  const shellEnabled = interactive && !values["no-shell"];
 
   const credentials = values["key-file"] === undefined ? undefined : readKeys(values["key-file"]);
   const provider = getProvider(
@@ -100,8 +102,8 @@ async function main() {
   );
   const model = values.model ?? provider.defaultModel;
   const shellCapability = shellEnabled
-    ? "Bash is enabled in this session. You can propose commands that modify files. Each command runs only after the user approves it."
-    : 'This session has read-only file tools. If asked whether you can modify files, explain that Jarvis can do so with Bash enabled. Give this exact example command: mypi --allow-shell -p "your prompt". Each command requires approval.';
+    ? "Bash is enabled in this session. You can propose commands that modify files. Pass the Bash source in the bash tool's command field. Each command runs only after the user approves it."
+    : 'This session has read-only file tools. Jarvis can modify files through Bash in an interactive terminal if started without --no-shell. Each command requires approval.';
   const system = [
     "You are Jarvis, a terminal AI assistant. Your executable is mypi (spelled m-y-p-i).",
     "Answer capability questions from this session context without inspecting files. Describe Jarvis using only the tools and commands stated here.",

@@ -20,13 +20,13 @@ function openAIRequest(url, request) {
   if (shellEnabled) {
     assert.match(system.content, /Bash is enabled.*modify files.*user approves/);
   } else {
-    assert.match(system.content, /read-only.*mypi --allow-shell.*requires approval/);
+    assert.match(system.content, /read-only.*interactive terminal.*without --no-shell.*requires approval/);
   }
   const chunk = (delta, reason = null) => ({ choices: [{ delta, finish_reason: reason }] });
   if (last.role === "tool") {
     if (mode === "approve") assert.equal(last.content, "approved-test\n[exit: 0]");
     else if (mode === "decline") assert.match(last.content, /Shell command declined/);
-    else if (mode === "disabled") assert.match(last.content, /unknown tool name bash/);
+    else if (mode === "disabled" || mode === "read-only") assert.match(last.content, /unknown tool name bash/);
     else if (["outside", "dot-env"].includes(mode)) assert.match(last.content, /only access the current project/);
     else assert.match(last.content, /CLI smoke fixture/);
     return sse([chunk({ content: "Tool request completed." }), chunk({}, "stop")]);
@@ -44,7 +44,7 @@ function openAIRequest(url, request) {
 }
 
 function anthropicRequest(request) {
-  assert.match(request.system, /read-only.*mypi --allow-shell.*requires approval/);
+  assert.match(request.system, /read-only.*interactive terminal.*without --no-shell.*requires approval/);
   const last = request.messages.at(-1);
   const initial = typeof last.content === "string";
   const message = {
@@ -87,7 +87,7 @@ globalThis.fetch = async (url, options) => {
   return String(url).endsWith("/v1/messages") ? anthropicRequest(request) : openAIRequest(String(url), request);
 };
 
-if (["approve", "decline"].includes(process.env.JARVIS_TEST_MODE)) {
+if (["approve", "decline", "read-only"].includes(process.env.JARVIS_TEST_MODE)) {
   Object.defineProperty(process.stdin, "isTTY", { value: true });
   Object.defineProperty(process.stderr, "isTTY", { value: true });
 }
