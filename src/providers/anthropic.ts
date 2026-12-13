@@ -29,8 +29,8 @@ function toAnthropic(messages: Message[]): Anthropic.MessageParam[] {
   });
 }
 
-export function createAnthropic(): Provider {
-  const client = new Anthropic();
+export function createAnthropic(apiKey: string): Provider {
+  const client = new Anthropic({ apiKey });
   return {
     name: "anthropic",
     defaultModel: "claude-sonnet-5",
