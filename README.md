@@ -6,15 +6,19 @@ Jarvis is a terminal AI assistant for exploring codebases. Run `mypi` from a pro
 
 ## Install
 
-You need [Node.js 22 or newer](https://nodejs.org/en/download), npm, and a provider API key. Use a supported Node.js LTS release. To install from the `feat/cli` branch, you also need Git.
+You need [Node.js 22 or newer](https://nodejs.org/en/download), npm, Git, and a provider API key. Use a supported Node.js LTS release. These commands build and install the package from the `feat/cli` branch on Windows, macOS, and Linux.
 
 ```sh
-npm install -g "git+https://github.com/StackedByAdit/ClaudeCode.git#feat/cli"
+git clone --branch feat/cli https://github.com/StackedByAdit/ClaudeCode.git
+cd ClaudeCode
+npm ci
+npm pack
+npm install -g ./stackedbyadit-jarvis-cli-1.0.0.tgz
 mypi --version
 mypi --help
 ```
 
-Run that install command again to pick up updates from the branch. If someone shares a packaged `.tgz` release with you, install it with `npm install -g ./stackedbyadit-jarvis-cli-1.0.0.tgz`. To remove Jarvis, run `npm uninstall -g @stackedbyadit/jarvis-cli`.
+If you already have the `.tgz` package, start at the global install command and use the filename you received. To update a source install, pull the branch and repeat the `npm ci`, `npm pack`, and global install steps. To remove Jarvis, run `npm uninstall -g @stackedbyadit/jarvis-cli`.
 
 ## Set up a provider
 
@@ -88,6 +92,7 @@ Approved commands run with your operating system permissions in the current fold
 | `mypi` is missing after install | Open a new terminal and confirm the directory reported by `npm prefix -g` is on your Windows `PATH`. On macOS and Linux, check its `bin` subdirectory. |
 | PowerShell blocks `mypi.ps1` | Run `mypi.cmd --help`, then use `mypi.cmd` in your usual commands. |
 | A missing API key or a `401` response | Check that the correct provider key is set in the current terminal. Set `--provider` explicitly if you are using OpenAI or Anthropic. |
+| A connection error with `anthropic` | Check network access to the Claude API. If you set `ANTHROPIC_BASE_URL`, confirm the custom endpoint is reachable. |
 | Model unavailable or rate limited | Check your provider’s model access and quota. Use `--model` to select another tool-capable model. |
 | Git Bash is missing | Install Git for Windows. For a custom installation, add its Bash directory to `PATH`. The built-in file tools work without Bash. |
 | `--allow-shell` requires an interactive terminal | Run it in an interactive terminal. Omit the flag for automated or redirected runs. |
