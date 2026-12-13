@@ -1,47 +1,80 @@
 import { config } from "dotenv";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { runAgent } from "./agent/loop.ts";
-import { getProvider } from "./providers/index.ts";
+import { getProvider, providerNames } from "./providers/index.ts";
 import { tools } from "./tools/index.ts";
-import type { Message } from "./types.ts";
 
-// load the .env next to the code, so mypi works from any folder
-config({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
+const usage = `Jarvis — terminal AI assistant
 
-const { values } = parseArgs({
+Usage: mypi -p <prompt> [options]
+
+  -p, --prompt <text>     Ask one question about the current project
+      --provider <name>  ${providerNames.join(", ")} (default: groq)
+      --model <id>       Override the provider\'s default model
+      --env-file <path>  Load API keys from an explicitly selected file
+  -h, --help             Show this help
+  -v, --version          Show the installed version`;
+
+async function main() {
+  const { values } = parseArgs({
     options: {
-        prompt: { type: "string", short: "p" },
-        provider: { type: "string", default: "groq" },
-        model: { type: "string" }
+      prompt: { type: "string", short: "p" },
+      provider: { type: "string", default: "groq" },
+      model: { type: "string" },
+      "env-file": { type: "string" },
+      help: { type: "boolean", short: "h" },
+      version: { type: "boolean", short: "v" },
+    },
+  });
+
+  if (values.help) {
+    console.log(usage);
+    return;
+  }
+  if (values.version) {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    console.log(pkg.version);
+    return;
+  }
+  if (!values.prompt?.trim()) throw new Error("Pass a prompt with -p. See mypi --help for examples and options.");
+
+  if (values["env-file"] !== undefined) {
+    const result = config({ path: values["env-file"], quiet: true, processEnv: {} });
+    if (result.error) throw new Error(`Could not load env file: ${result.error.message}`);
+    for (const key of ["GROQ_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"]) {
+      if (result.parsed?.[key] !== undefined) process.env[key] ??= result.parsed[key];
     }
-});
+  }
 
-if (!values.prompt) {
-    console.error(`no prompt input, mypi -p "prompt" --provider openai | groq | anthropic`);
-    process.exit(1);
-}
-
-const provider = getProvider(values.provider);
-const model = values.model ?? provider.defaultModel;
-const messages: Message[] = [{ role: "user", content: values.prompt }];
-
-await runAgent({
+  const provider = getProvider(values.provider);
+  const model = values.model ?? provider.defaultModel;
+  let printedText = false;
+  await runAgent({
     provider,
     model,
     tools,
-    messages,
+    messages: [{ role: "user", content: values.prompt }],
     onEvent(event) {
-        if (event.type === "text") {
-            process.stdout.write(event.delta);
-        } else if (event.type === "tool_start") {
-            console.log(`\n-> ${event.call.name}(${JSON.stringify(event.call.arguments)})`);
-        } else if (event.type === "tool_end") {
-            const lines = event.result.split("\n").length;
-            console.log(event.isError ? event.result : `(${lines} lines)`);
-        } else if (event.type === "turn_end") {
-            const { usage, stopReason } = event.message;
-            console.log(`\n\n ProviderName: ${provider.name} \n Model: ${model} \n Input Usage Tokens: ${usage.input} \n Output Usage Tokens: ${usage.output} \n StopReason: ${stopReason}`);
-        }
+      if (event.type === "text") {
+        process.stdout.write(event.delta);
+        printedText = true;
+      } else if (event.type === "tool_start") {
+        console.error(`\nRunning ${event.call.name}`);
+      } else if (event.type === "tool_end" && event.isError) {
+        console.error(event.result);
+      } else if (event.type === "turn_end") {
+        const { usage, stopReason } = event.message;
+        console.error(`\n${provider.name} / ${model} · ${usage.input} input, ${usage.output} output tokens · ${stopReason}`);
+      }
     },
-});
+  });
+  if (printedText) process.stdout.write("\n");
+}
+
+try {
+  await main();
+} catch (error) {
+  console.error(`mypi: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+}
