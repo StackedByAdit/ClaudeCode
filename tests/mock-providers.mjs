@@ -13,7 +13,15 @@ function openAIRequest(url, request) {
   const last = request.messages.at(-1);
   const mode = process.env.JARVIS_TEST_MODE;
   const toolNames = request.tools.map(({ function: tool }) => tool.name);
-  assert.equal(toolNames.includes("bash"), mode === "approve" || mode === "decline");
+  const shellEnabled = mode === "approve" || mode === "decline";
+  assert.equal(toolNames.includes("bash"), shellEnabled);
+  const system = request.messages[0];
+  assert.equal(system.role, "system");
+  if (shellEnabled) {
+    assert.match(system.content, /Bash is enabled.*modify files.*user approves/);
+  } else {
+    assert.match(system.content, /read-only.*mypi --allow-shell.*requires approval/);
+  }
   const chunk = (delta, reason = null) => ({ choices: [{ delta, finish_reason: reason }] });
   if (last.role === "tool") {
     if (mode === "approve") assert.equal(last.content, "approved-test\n[exit: 0]");
@@ -36,6 +44,7 @@ function openAIRequest(url, request) {
 }
 
 function anthropicRequest(request) {
+  assert.match(request.system, /read-only.*mypi --allow-shell.*requires approval/);
   const last = request.messages.at(-1);
   const initial = typeof last.content === "string";
   const message = {

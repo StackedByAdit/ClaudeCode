@@ -88,7 +88,8 @@ async function main() {
     return;
   }
   if (!values.prompt?.trim()) throw new Error("Pass a prompt with -p. See mypi --help for examples and options.");
-  if (values["allow-shell"] && (!process.stdin.isTTY || !process.stderr.isTTY)) {
+  const shellEnabled = values["allow-shell"] === true;
+  if (shellEnabled && (!process.stdin.isTTY || !process.stderr.isTTY)) {
     throw new Error("--allow-shell requires an interactive terminal for command approval.");
   }
 
@@ -98,11 +99,20 @@ async function main() {
     credentials ? (name) => credentials[name]?.trim() : readRememberedKey,
   );
   const model = values.model ?? provider.defaultModel;
+  const shellCapability = shellEnabled
+    ? "Bash is enabled in this session. You can propose commands that modify files. Each command runs only after the user approves it."
+    : 'This session has read-only file tools. If asked whether you can modify files, explain that Jarvis can do so with Bash enabled. Give this exact example command: mypi --allow-shell -p "your prompt". Each command requires approval.';
+  const system = [
+    "You are Jarvis, a terminal AI assistant. Your executable is mypi (spelled m-y-p-i).",
+    "Answer capability questions from this session context without inspecting files. Describe Jarvis using only the tools and commands stated here.",
+    shellCapability,
+  ].join("\n");
   let printedText = false;
   await runAgent({
     provider,
     model,
-    tools: values["allow-shell"] ? [...tools, { ...bashTool, execute: approveShellCommand }] : tools,
+    system,
+    tools: shellEnabled ? [...tools, { ...bashTool, execute: approveShellCommand }] : tools,
     messages: [{ role: "user", content: values.prompt }],
     onEvent(event) {
       if (event.type === "text") {
