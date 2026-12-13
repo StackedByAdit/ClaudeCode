@@ -1,6 +1,6 @@
 {
   "name": "@stackedbyadit/jarvis-cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Terminal AI assistant for exploring codebases with Groq, OpenAI, or Anthropic.",
   "scripts": {
     "dev": "tsx src/main.ts",
@@ -8,9 +8,22 @@
     "test": "npm run build && node --test tests/cli.test.mjs",
     "prepare": "npm run build"
   },
-  "files": ["bin/", "dist/", "docs/images/project-jarvis.webp"],
-  "engines": { "node": ">=22" },
-  "keywords": ["ai", "cli", "coding-assistant", "groq", "openai", "anthropic"],
+  "files": [
+    "bin/",
+    "dist/",
+    "docs/images/project-jarvis.webp"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "ai",
+    "cli",
+    "coding-assistant",
+    "groq",
+    "openai",
+    "anthropic"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/StackedByAdit/ClaudeCode.git"

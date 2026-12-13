@@ -13,7 +13,7 @@ git clone --branch feat/cli https://github.com/StackedByAdit/ClaudeCode.git
 cd ClaudeCode
 npm ci
 npm pack
-npm install -g ./stackedbyadit-jarvis-cli-1.0.0.tgz
+npm install -g ./stackedbyadit-jarvis-cli-1.0.1.tgz
 mypi --version
 mypi --help
 ```
@@ -49,7 +49,7 @@ Set-Location C:\path\to\your\project
 mypi -p "Explain how this project starts"
 ```
 
-### Load keys from a file
+### Set up a key file once
 
 Create a file named `.env` outside the projects you ask Jarvis to inspect. Use the same `NAME=value` format for any of the supported provider keys.
 
@@ -57,7 +57,16 @@ Create a file named `.env` outside the projects you ask Jarvis to inspect. Use t
 GROQ_API_KEY=your-key-here
 ```
 
-Pass its path with `mypi --key-file /path/to/.env -p "Explain how this project starts"`. Already exported values take precedence. Keep your credentials out of Git. Jarvis loads a file only when you pass `--key-file`.
+Run these commands once with the path to your file:
+
+```sh
+mypi --remember-key-file /path/to/.env
+mypi -p "Explain how this project starts"
+```
+
+Jarvis remembers the absolute path in your user configuration and reads the file on future runs, including from other folders and new terminals. It stores only the path. Run the setup command again if you move the file, or run `mypi --forget-key-file` to remove the saved path without deleting the file.
+
+Use `mypi --key-file /path/to/.env -p "Explain how this project starts"` to choose a different file for one run. Keys set in the terminal take precedence. Keep key files out of Git.
 
 ## What you can do
 
