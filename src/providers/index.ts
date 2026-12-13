@@ -43,6 +43,6 @@ export function getProvider(name: string): Provider {
   const provider = name as keyof typeof providers;
   const keyName = keyNames[provider];
   const key = process.env[keyName]?.trim();
-  if (!key) throw new Error(`Set ${keyName} to use ${provider}, or pass --env-file <path>.`);
+  if (!key) throw new Error(`Set ${keyName} to use ${provider}, or pass --key-file <path>.`);
   return providers[provider](key);
 }

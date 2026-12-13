@@ -13,7 +13,7 @@ Usage: mypi -p <prompt> [options]
   -p, --prompt <text>     Ask one question about the current project
       --provider <name>  ${providerNames.join(", ")} (default: groq)
       --model <id>       Override the provider\'s default model
-      --env-file <path>  Load API keys from an explicitly selected file
+      --key-file <path>  Load API keys from an explicitly selected file
       --allow-shell      Offer Bash commands for approval in an interactive terminal
   -h, --help             Show this help
   -v, --version          Show the installed version`;
@@ -51,7 +51,7 @@ async function main() {
       prompt: { type: "string", short: "p" },
       provider: { type: "string", default: "groq" },
       model: { type: "string" },
-      "env-file": { type: "string" },
+      "key-file": { type: "string" },
       "allow-shell": { type: "boolean" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
@@ -72,8 +72,8 @@ async function main() {
     throw new Error("--allow-shell requires an interactive terminal for command approval.");
   }
 
-  if (values["env-file"] !== undefined) {
-    const credentials = parseEnv(readFileSync(values["env-file"], "utf8"));
+  if (values["key-file"] !== undefined) {
+    const credentials = parseEnv(readFileSync(values["key-file"], "utf8"));
     for (const key of ["GROQ_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"]) {
       if (Object.hasOwn(credentials, key)) process.env[key] ??= credentials[key];
     }
