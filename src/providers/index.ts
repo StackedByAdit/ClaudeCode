@@ -36,13 +36,15 @@ const keyNames: Record<keyof typeof providers, string> = {
   openai: "OPENAI_API_KEY",
 };
 
-export function getProvider(name: string): Provider {
+export const providerKeyNames = Object.values(keyNames);
+
+export function getProvider(name: string, readKey: (name: string) => string | undefined): Provider {
   if (!Object.hasOwn(providers, name)) {
     throw new Error(`Unknown provider "${name}". Choose ${providerNames.join(", ")}.`);
   }
   const provider = name as keyof typeof providers;
   const keyName = keyNames[provider];
-  const key = process.env[keyName]?.trim();
-  if (!key) throw new Error(`Set ${keyName} to use ${provider}, or pass --key-file <path>.`);
+  const key = process.env[keyName]?.trim() || readKey(keyName);
+  if (!key) throw new Error(`Set ${keyName} to use ${provider}, or run mypi --remember-key-file <path> once.`);
   return providers[provider](key);
 }

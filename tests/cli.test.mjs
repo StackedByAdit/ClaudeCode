@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const bin = process.env.JARVIS_TEST_BIN || fileURLToPath(new URL("../bin/mypi.js", import.meta.url));
 const mock = new URL("./mock-providers.mjs", import.meta.url).href;
+const defaultConfigDir = mkdtempSync(join(tmpdir(), "jarvis-test-config-"));
+after(() => rmSync(defaultConfigDir, { recursive: true, force: true }));
 
-function run(args, { cwd, mode, input } = {}) {
-  const env = { ...process.env, JARVIS_TEST_MODE: mode };
+function run(args, { cwd, mode, input, configDir = defaultConfigDir } = {}) {
+  const env = { ...process.env, JARVIS_TEST_MODE: mode, JARVIS_CONFIG_DIR: configDir };
   for (const key of ["OPENAI_API_KEY", "GROQ_API_KEY", "ANTHROPIC_API_KEY", "NODE_OPTIONS"]) delete env[key];
   if (mode && mode !== "key-file") {
     env.OPENAI_API_KEY = "fake-openai-key";
@@ -71,6 +73,25 @@ test("credentials supplied in a key file use the selected provider", (t) => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Tool request completed/);
+});
+
+test("a remembered key file works across folders and can be forgotten", (t) => {
+  const setupDir = createProject(t);
+  const nextProject = createProject(t);
+  const configDir = join(setupDir, "config");
+  const keyFile = join(setupDir, ".env");
+  writeFileSync(keyFile, "OPENAI_API_KEY=test-key-from-file\n");
+  const setup = run(["--remember-key-file", ".env"], { cwd: setupDir, configDir });
+  assert.equal(setup.status, 0, setup.stderr);
+  assert.equal(JSON.parse(readFileSync(join(configDir, "key-file.json"), "utf8")), keyFile);
+  const prompt = ["--provider", "openai", "-p", "Read notes"];
+  const result = run(prompt, { cwd: nextProject, mode: "key-file", configDir });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Tool request completed/);
+  const removed = run(["--forget-key-file"], { cwd: nextProject, configDir });
+  assert.equal(removed.status, 0, removed.stderr);
+  assert.match(run(prompt, { cwd: nextProject, configDir }).stderr, /Set OPENAI_API_KEY/);
+  assert.ok(existsSync(keyFile));
 });
 
 test("the file tools reject secrets and paths outside the current project", (t) => {

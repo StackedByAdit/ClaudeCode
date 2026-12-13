@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
-import { parseArgs, parseEnv } from "node:util";
+import { parseArgs } from "node:util";
 import { runAgent } from "./agent/loop.ts";
-import { getProvider, providerNames } from "./providers/index.ts";
+import { forgetKeyFile, readKeys, readRememberedKey, rememberKeyFile } from "./credentials.ts";
+import { getProvider, providerKeyNames, providerNames } from "./providers/index.ts";
 import { bashTool } from "./tools/bash.ts";
 import { tools } from "./tools/index.ts";
 
@@ -13,7 +14,9 @@ Usage: mypi -p <prompt> [options]
   -p, --prompt <text>     Ask one question about the current project
       --provider <name>  ${providerNames.join(", ")} (default: groq)
       --model <id>       Override the provider\'s default model
-      --key-file <path>  Load API keys from an explicitly selected file
+      --key-file <path>  Load API keys for this run
+      --remember-key-file <path>  Use this key file for future runs
+      --forget-key-file  Stop using the remembered key file
       --allow-shell      Offer Bash commands for approval in an interactive terminal
   -h, --help             Show this help
   -v, --version          Show the installed version`;
@@ -52,6 +55,8 @@ async function main() {
       provider: { type: "string", default: "groq" },
       model: { type: "string" },
       "key-file": { type: "string" },
+      "remember-key-file": { type: "string" },
+      "forget-key-file": { type: "boolean" },
       "allow-shell": { type: "boolean" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
@@ -67,19 +72,31 @@ async function main() {
     console.log(pkg.version);
     return;
   }
+  const remember = values["remember-key-file"];
+  const forget = values["forget-key-file"];
+  if (remember !== undefined || forget) {
+    if (values["key-file"] !== undefined || values.prompt !== undefined || (remember !== undefined && forget)) {
+      throw new Error("Run key-file setup separately from other key-file options and prompts.");
+    }
+    if (remember !== undefined) {
+      rememberKeyFile(remember, providerKeyNames);
+      console.log("Key file remembered. Run mypi -p \"your prompt\" to start.");
+    } else {
+      forgetKeyFile();
+      console.log("Key file forgotten.");
+    }
+    return;
+  }
   if (!values.prompt?.trim()) throw new Error("Pass a prompt with -p. See mypi --help for examples and options.");
   if (values["allow-shell"] && (!process.stdin.isTTY || !process.stderr.isTTY)) {
     throw new Error("--allow-shell requires an interactive terminal for command approval.");
   }
 
-  if (values["key-file"] !== undefined) {
-    const credentials = parseEnv(readFileSync(values["key-file"], "utf8"));
-    for (const key of ["GROQ_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"]) {
-      if (Object.hasOwn(credentials, key)) process.env[key] ??= credentials[key];
-    }
-  }
-
-  const provider = getProvider(values.provider);
+  const credentials = values["key-file"] === undefined ? undefined : readKeys(values["key-file"]);
+  const provider = getProvider(
+    values.provider,
+    credentials ? (name) => credentials[name]?.trim() : readRememberedKey,
+  );
   const model = values.model ?? provider.defaultModel;
   let printedText = false;
   await runAgent({
