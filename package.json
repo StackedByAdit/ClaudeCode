@@ -2,11 +2,13 @@
   "name": "100x",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
-    "dev":"tsx src/main.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "tsx src/main.ts",
+    "build": "tsc",
+    "prepare": "npm run build"
   },
+  "files": ["bin/", "dist/"],
+  "engines": { "node": ">=22" },
   "keywords": [],
   "author": "",
   "license": "ISC",
