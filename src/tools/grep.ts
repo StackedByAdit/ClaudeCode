@@ -1,7 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { basename } from "node:path";
 import type { Tool } from "../types.ts";
-import { globToRegExp, walk } from "./fsutil.ts";
+import { globToRegExp, resolveWorkspacePath, walk } from "./fsutil.ts";
 
 const MAX_MATCHES = 500;
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // skip files bigger than 5MB
@@ -55,7 +55,7 @@ export const grepTool: Tool = {
     required: ["pattern"],
   },
   async execute(args) {
-    const root = resolve(process.cwd(), String(args.path ?? "."));
+    const root = await resolveWorkspacePath(String(args.path ?? "."));
     const patternStr = String(args.pattern);
     const ignoreCase = Boolean(args.ignoreCase);
     const maxMatches =
@@ -75,7 +75,7 @@ export const grepTool: Tool = {
     const info = await stat(root);
     if (info.isFile()) {
       await searchFile(root, basename(root), re, globRe, maxMatches, results);
-    } else {
+    } else if (info.isDirectory()) {
       for await (const entry of walk(root)) {
         if (entry.isDirectory) continue;
         const limitReached = await searchFile(entry.absPath, entry.relPath, re, globRe, maxMatches, results);

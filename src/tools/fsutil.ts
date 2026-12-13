@@ -1,7 +1,28 @@
-import { readdir, stat } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { readdir, realpath, stat } from "node:fs/promises";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export const DEFAULT_IGNORES = [".git", "node_modules", "dist", "build", ".next", "coverage"];
+
+function isPrivateName(name: string): boolean {
+  return /^(\.git$|\.env(?:$|\.))/i.test(name);
+}
+
+function assertWorkspacePath(root: string, target: string): void {
+  const path = relative(root, target);
+  const parts = path.split(sep);
+  if (isAbsolute(path) || parts[0] === ".." || parts.some(isPrivateName)) {
+    throw new Error("File tools can only access the current project, excluding .env files and .git.");
+  }
+}
+
+export async function resolveWorkspacePath(path: string): Promise<string> {
+  const cwd = process.cwd();
+  const target = resolve(cwd, path);
+  assertWorkspacePath(cwd, target);
+  const [root, resolved] = await Promise.all([realpath(cwd), realpath(target)]);
+  assertWorkspacePath(root, resolved);
+  return resolved;
+}
 
 /** Convert a glob pattern (`*`, `?`, `**`) into a RegExp matching forward-slash relative paths. */
 export function globToRegExp(pattern: string): RegExp {
@@ -64,7 +85,8 @@ export async function* walk(root: string, opts: WalkOptions = {}): AsyncGenerato
     }
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
-      if (ignores.includes(entry.name)) continue;
+      if (ignores.includes(entry.name) || isPrivateName(entry.name)) continue;
+      if (!entry.isDirectory() && !entry.isFile()) continue;
       if (!includeHidden && entry.name.startsWith(".")) continue;
 
       const absPath = join(dir, entry.name);

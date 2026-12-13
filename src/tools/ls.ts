@@ -1,6 +1,5 @@
-import { resolve } from "node:path";
 import type { Tool } from "../types.ts";
-import { assertDirectory, walk } from "./fsutil.ts";
+import { assertDirectory, resolveWorkspacePath, walk } from "./fsutil.ts";
 
 const LIMIT = 5000;
 
@@ -18,7 +17,7 @@ export const lsTool: Tool = {
     },
   },
   async execute(args) {
-    const root = resolve(process.cwd(), String(args.path ?? "."));
+    const root = await resolveWorkspacePath(String(args.path ?? "."));
     await assertDirectory(root);
 
     const maxDepth =

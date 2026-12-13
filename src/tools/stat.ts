@@ -1,6 +1,6 @@
-import { lstat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { stat } from "node:fs/promises";
 import type { Tool } from "../types.ts";
+import { resolveWorkspacePath } from "./fsutil.ts";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -25,9 +25,9 @@ export const statTool: Tool = {
     required: ["path"],
   },
   async execute(args) {
-    const target = resolve(process.cwd(), String(args.path));
-    const s = await lstat(target);
-    const type = s.isDirectory() ? "directory" : s.isSymbolicLink() ? "symlink" : s.isFile() ? "file" : "other";
+    const target = await resolveWorkspacePath(String(args.path));
+    const s = await stat(target);
+    const type = s.isDirectory() ? "directory" : s.isFile() ? "file" : "other";
     return [
       `path: ${target}`,
       `type: ${type}`,

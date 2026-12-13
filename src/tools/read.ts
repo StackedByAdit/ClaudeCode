@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
-
-import { Tool } from "../types.ts";
+import { readFile, stat } from "node:fs/promises";
+import type { Tool } from "../types.ts";
+import { resolveWorkspacePath } from "./fsutil.ts";
 
 export const readTool: Tool = {
   name: "read",
@@ -17,6 +16,8 @@ export const readTool: Tool = {
     required: ["path"],
   },
   async execute(args) {
-    return readFile(resolve(process.cwd(), String(args.path)), "utf8");
+    const target = await resolveWorkspacePath(String(args.path));
+    if (!(await stat(target)).isFile()) throw new Error("Read requires a regular file.");
+    return readFile(target, "utf8");
   },
 };

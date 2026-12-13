@@ -1,6 +1,5 @@
-import { resolve } from "node:path";
 import type { Tool } from "../types.ts";
-import { assertDirectory, globToRegExp, walk } from "./fsutil.ts";
+import { assertDirectory, globToRegExp, resolveWorkspacePath, walk } from "./fsutil.ts";
 
 const LIMIT = 2000;
 
@@ -20,7 +19,7 @@ export const findTool: Tool = {
     },
   },
   async execute(args) {
-    const root = resolve(process.cwd(), String(args.path ?? "."));
+    const root = await resolveWorkspacePath(String(args.path ?? "."));
     const name = args.name ? String(args.name) : undefined;
     const globPattern = args.glob ? String(args.glob) : undefined;
     const regexPattern = args.regex ? String(args.regex) : undefined;
