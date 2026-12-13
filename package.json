@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "tsx src/main.ts",
     "build": "tsc",
+    "test": "npm run build && node --test tests/cli.test.mjs",
     "prepare": "npm run build"
   },
   "files": ["bin/", "dist/", "docs/images/project-jarvis.webp"],
