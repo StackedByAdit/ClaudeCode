@@ -75,7 +75,7 @@ Use `mypi --key-file /path/to/.env -p "Explain how this project starts"` to choo
 | Explore a project | List directory contents and find files or folders by name, glob, or regular expression. |
 | Read and search code | Open text files and search their contents with a regular expression. Search results include file names and line numbers. |
 | Inspect files | Check the type, size, timestamps, and permissions of a file or directory. |
-| Run Bash on request | Propose terminal commands when you enable `--allow-shell`. Each command needs your approval. |
+| Run Bash on request | Propose terminal commands in an interactive terminal. Each command needs your approval. |
 | Follow the work | Read the streamed answer on standard output. Tool activity and token usage appear on standard error. |
 
 Each invocation starts a fresh session and runs one prompt. You can choose a provider and override its default with any model ID on your account that supports tool calls.
@@ -88,9 +88,9 @@ mypi --provider anthropic -p "Walk me through the data flow from request to resp
 
 ## Shell commands and project data
 
-Jarvis starts with read-only file tools. Run it from the project folder you want it to inspect. File tools check that resolved paths stay inside that folder and skip `.git` and `.env` files, including `.env.*`. Jarvis sends your prompt and the contents returned by its tools to the selected provider. Review your provider’s data policy before using it on private code.
+Run Jarvis from the project folder you want it to inspect. Its built-in file tools are read-only. They check that resolved paths stay inside that folder and skip `.git` and `.env` files, including `.env.*`. Jarvis sends your prompt and the contents returned by its tools to the selected provider. Review your provider’s data policy before using it on private code.
 
-Enable shell commands for an interactive session with `mypi --allow-shell -p "Run git status and summarize the changes"`. Jarvis shows each command and runs it only when you type `yes`. Press Enter, type anything else, or close the prompt to decline. On Windows, install [Git for Windows](https://git-scm.com/install/windows) to use Git Bash. macOS and Linux use `bash` from `PATH`.
+From an interactive terminal, run `mypi -p "Run git status and summarize the changes"`. Jarvis shows each command and runs it only when you type `yes`. Press Enter, type anything else, or close the prompt to decline. Pass `--no-shell` for a read-only session. Jarvis also uses read-only tools when input or standard error is redirected and approval is unavailable. On Windows, install [Git for Windows](https://git-scm.com/install/windows) to use Git Bash. macOS and Linux use `bash` from `PATH`.
 
 Approved commands run with your operating system permissions in the current folder. They can access other files, use the network, or modify your system. Review the full command before approving. Shell commands default to a 30-second timeout and support up to 120 seconds. The Bash tool returns a bounded tail of the command’s output.
 
