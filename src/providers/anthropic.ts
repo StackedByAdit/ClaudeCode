@@ -2,31 +2,34 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { ContentBlock, Message, Provider, StopReason } from "../types.ts";
 
 function toAnthropic(messages: Message[]): Anthropic.MessageParam[] {
-  return messages.map((m) => {
-    if (m.role === "user") return { role: "user", content: m.content };
+  const result: Anthropic.MessageParam[] = [];
+  for (const m of messages) {
+    if (m.role === "user") {
+      result.push({ role: "user", content: m.content });
+      continue;
+    }
     if (m.role === "assistant") {
-      return {
+      result.push({
         role: "assistant",
         content: m.content.map((b) =>
           b.type === "text"
             ? { type: "text", text: b.text }
             : { type: "tool_use", id: b.id, name: b.name, input: b.arguments },
         ),
-      };
+      });
+      continue;
     }
-    // toolResult -> Anthropic wants it inside a USER message
-    return {
-      role: "user",
-      content: [
-        {
-          type: "tool_result",
-          tool_use_id: m.toolCallId,
-          content: m.content,
-          is_error: m.isError,
-        },
-      ],
+    const block: Anthropic.ToolResultBlockParam = {
+      type: "tool_result",
+      tool_use_id: m.toolCallId,
+      content: m.content,
+      is_error: m.isError,
     };
-  });
+    const last = result.at(-1);
+    if (last?.role === "user" && Array.isArray(last.content)) last.content.push(block);
+    else result.push({ role: "user", content: [block] });
+  }
+  return result;
 }
 
 export function createAnthropic(apiKey: string): Provider {
@@ -46,32 +49,24 @@ export function createAnthropic(apiKey: string): Provider {
           input_schema: t.parameters as Anthropic.Tool.InputSchema,
         })),
       });
-      const content: ContentBlock[] = [];
-      let json = "";
       for await (const event of stream) {
-        if (event.type === "content_block_start") {
-          const b = event.content_block;
-          if (b.type === "text") content.push({ type: "text", text: "" });
-          else if (b.type === "tool_use") {
-            content.push({ type: "toolCall", id: b.id, name: b.name, arguments: {} });
-            json = "";
-          }
-        } else if (event.type === "content_block_delta") {
-          const block = content.at(-1);
-          if (event.delta.type === "text_delta" && block?.type === "text") {
-            block.text += event.delta.text;
-            yield { type: "text_delta", delta: event.delta.text };
-          } else if (event.delta.type === "input_json_delta") {
-            json += event.delta.partial_json;
-          }
-        } else if (event.type === "content_block_stop") {
-          const block = content.at(-1);
-          if (block?.type === "toolCall") {
-            block.arguments = json ? JSON.parse(json) : {};
-          }
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+          yield { type: "text_delta", delta: event.delta.text };
         }
       }
       const final = await stream.finalMessage();
+      const content = final.content.flatMap<ContentBlock>((block) => {
+        if (block.type === "text") return [{ type: "text", text: block.text }];
+        if (block.type === "tool_use") {
+          return [{
+            type: "toolCall",
+            id: block.id,
+            name: block.name,
+            arguments: block.input as Record<string, unknown>,
+          }];
+        }
+        return [];
+      });
       const stopReason: StopReason =
         final.stop_reason === "tool_use"
           ? "toolUse"
